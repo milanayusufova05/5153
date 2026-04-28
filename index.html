@@ -1,0 +1,1068 @@
+<!DOCTYPE html>
+
+<html lang="ru">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Косметолог — Онлайн запись</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,300;0,400;0,500;0,600;1,300;1,400&family=Jost:wght@300;400;500;600&display=swap" rel="stylesheet" />
+<script src="https://www.gstatic.com/firebasejs/9.22.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.22.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.22.2/firebase-firestore-compat.js"></script>
+
+<style>
+/* ═══════════════════════════════════════════
+   ПЕРЕМЕННЫЕ И RESET
+═══════════════════════════════════════════ */
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+
+:root{
+  --sand:#F5EEE6; --blush:#EDD9CC; --rose:#C17E6E; --rose-d:#9A5F51;
+  --espresso:#1C0A04; --bark:#4A2418; --muted:#8C6558;
+  --white:#FFFFFF; --border:#E2CFCA; --card:#FFFAF7;
+  --serif:'Cormorant Garamond',Georgia,serif;
+  --sans:'Jost',system-ui,sans-serif;
+  --r:12px; --t:.28s cubic-bezier(.4,0,.2,1);
+}
+
+html{scroll-behavior:smooth}
+body{font-family:var(--sans);font-weight:300;background:var(--sand);color:var(--bark);min-height:100vh;overflow-x:hidden}
+
+/* ═══════════════════════════════════════════
+   СТРАНИЦЫ
+═══════════════════════════════════════════ */
+.page{display:none}
+.page.active{display:block}
+
+/* ═══════════════════════════════════════════
+   ШАПКА
+═══════════════════════════════════════════ */
+.hdr{
+  position:fixed;top:0;left:0;right:0;z-index:200;
+  height:64px;display:flex;align-items:center;justify-content:space-between;
+  padding:0 44px;
+  background:rgba(245,238,230,.92);
+  backdrop-filter:blur(14px);
+  border-bottom:1px solid transparent;
+  transition:border-color var(--t),box-shadow var(--t);
+}
+.hdr.shadow{border-color:var(--border);box-shadow:0 2px 18px rgba(28,10,4,.07)}
+
+.logo{font-family:var(--serif);font-size:1.55rem;font-weight:500;color:var(--espresso);text-decoration:none;letter-spacing:.03em}
+.logo em{font-style:italic;color:var(--rose)}
+
+/* ═══════════════════════════════════════════
+   КНОПКИ
+═══════════════════════════════════════════ */
+.btn{
+  display:inline-flex;align-items:center;gap:8px;
+  font-family:var(--sans);font-weight:500;font-size:.8rem;
+  letter-spacing:.1em;text-transform:uppercase;text-decoration:none;
+  border:none;border-radius:40px;cursor:pointer;padding:12px 28px;
+  transition:background var(--t),transform var(--t),box-shadow var(--t),color var(--t),border-color var(--t);
+}
+.btn:active{transform:scale(.97)}
+.btn:disabled{opacity:.5;cursor:not-allowed;transform:none!important;box-shadow:none!important}
+
+.btn-p{background:var(--rose);color:#fff}
+.btn-p:hover{background:var(--rose-d);transform:translateY(-2px);box-shadow:0 8px 24px rgba(193,126,110,.38)}
+
+.btn-o{background:transparent;color:var(--rose);border:1.5px solid var(--rose)}
+.btn-o:hover{background:var(--rose);color:#fff}
+
+.btn-g{background:transparent;color:var(--muted);border:1.5px solid var(--border)}
+.btn-g:hover{border-color:var(--rose);color:var(--rose)}
+
+.btn-d{background:transparent;color:#b32222;border:1px solid #e0b0b0;padding:6px 14px;font-size:.75rem}
+.btn-d:hover{background:#b32222;color:#fff;border-color:#b32222}
+
+.btn-sm{padding:8px 18px;font-size:.75rem}
+.btn-w{width:100%;justify-content:center}
+
+/* ═══════════════════════════════════════════
+   ГЕРОЙ
+═══════════════════════════════════════════ */
+.hero{
+  min-height:100vh;display:grid;place-items:center;
+  padding:80px 44px 48px;position:relative;overflow:hidden;
+}
+.hero::before{
+  content:'';position:absolute;inset:0;
+  background:
+    radial-gradient(ellipse 70% 60% at 80% 30%,rgba(237,217,204,.72) 0%,transparent 70%),
+    radial-gradient(ellipse 50% 50% at 15% 80%,rgba(193,126,110,.1) 0%,transparent 60%);
+}
+.h-ring{
+  position:absolute;width:500px;height:500px;border-radius:50%;
+  border:1px solid rgba(193,126,110,.18);top:50%;right:-100px;
+  transform:translateY(-50%);pointer-events:none;
+}
+.h-ring::after{
+  content:'';position:absolute;width:320px;height:320px;border-radius:50%;
+  border:1px solid rgba(193,126,110,.26);top:50%;left:50%;transform:translate(-50%,-50%);
+}
+
+.hero-in{
+  position:relative;z-index:1;
+  display:grid;grid-template-columns:1fr 1fr;
+  gap:60px;max-width:1060px;width:100%;align-items:center;
+}
+
+/* — левая часть — */
+.h-text{animation:fadeUp .7s ease both}
+
+.h-pill{
+  display:inline-flex;align-items:center;gap:8px;
+  padding:5px 16px;background:rgba(193,126,110,.12);
+  border:1px solid rgba(193,126,110,.28);border-radius:40px;
+  font-size:.72rem;letter-spacing:.14em;text-transform:uppercase;
+  color:var(--rose);font-weight:500;margin-bottom:26px;
+}
+.h-pill::before{content:'';width:5px;height:5px;background:var(--rose);border-radius:50%}
+
+.h-text h1{
+  font-family:var(--serif);font-size:clamp(2.5rem,5vw,4.7rem);
+  font-weight:300;color:var(--espresso);line-height:1.15;margin-bottom:18px;
+}
+.h-text h1 em{font-style:italic;color:var(--rose)}
+
+.h-text p{font-size:.98rem;color:var(--muted);line-height:1.72;max-width:420px;margin-bottom:36px}
+
+.h-btns{display:flex;gap:14px;flex-wrap:wrap}
+
+.h-facts{
+  display:flex;gap:36px;
+  margin-top:52px;padding-top:30px;
+  border-top:1px solid var(--border);
+}
+.fv{display:block;font-family:var(--serif);font-size:2rem;font-weight:600;color:var(--espresso)}
+.fl{font-size:.7rem;letter-spacing:.07em;text-transform:uppercase;color:var(--muted)}
+
+/* — правая часть (форма) — */
+.bcard{
+  background:var(--card);border:1px solid var(--border);
+  border-radius:20px;padding:44px 40px;
+  box-shadow:0 4px 40px rgba(28,10,4,.07);
+  animation:fadeUp .7s .15s ease both;
+}
+.bcard h2{font-family:var(--serif);font-size:1.9rem;font-weight:400;color:var(--espresso);margin-bottom:4px}
+.bcard .sub{font-size:.82rem;color:var(--muted);margin-bottom:30px}
+
+/* ═══════════════════════════════════════════
+   ФОРМ-ПОЛЯ
+═══════════════════════════════════════════ */
+.fg{margin-bottom:22px}
+.fg label{
+  display:block;font-size:.7rem;letter-spacing:.12em;text-transform:uppercase;
+  color:var(--muted);font-weight:500;margin-bottom:8px;
+}
+.fg select,.fg input{
+  width:100%;padding:13px 16px;
+  background:var(--sand);border:1.5px solid var(--border);border-radius:8px;
+  font-family:var(--sans);font-size:.92rem;font-weight:300;color:var(--bark);
+  appearance:none;-webkit-appearance:none;outline:none;
+  transition:border-color var(--t),box-shadow var(--t),background var(--t);
+}
+.fg select:focus,.fg input:focus{
+  border-color:var(--rose);
+  box-shadow:0 0 0 3px rgba(193,126,110,.14);
+  background:var(--white);
+}
+.sel{position:relative}
+.sel::after{
+  content:'▾';position:absolute;right:14px;top:50%;
+  transform:translateY(-50%);color:var(--rose);pointer-events:none;
+}
+
+/* ═══════════════════════════════════════════
+   СЛОТЫ
+═══════════════════════════════════════════ */
+.slots{display:grid;grid-template-columns:repeat(5,1fr);gap:9px}
+
+.slot{
+  padding:15px 4px 12px;
+  background:var(--sand);border:1.5px solid var(--border);border-radius:11px;
+  cursor:pointer;user-select:none;transition:all var(--t);
+  display:flex;flex-direction:column;align-items:center;gap:4px;
+  box-shadow:0 1px 5px rgba(28,10,4,.05);
+}
+.slot-t{font-size:.9rem;font-weight:600;color:var(--bark);line-height:1}
+.slot-l{font-size:.58rem;letter-spacing:.05em;text-transform:uppercase;color:var(--muted)}
+.slot:hover:not(.staken):not(.spick){
+  border-color:var(--rose);background:rgba(193,126,110,.09);
+  transform:translateY(-2px);box-shadow:0 6px 16px rgba(193,126,110,.22);
+}
+.slot:hover:not(.staken):not(.spick) .slot-t{color:var(--rose)}
+.slot.spick{
+  background:var(--rose);border-color:var(--rose);
+  transform:translateY(-2px);box-shadow:0 6px 20px rgba(193,126,110,.45);
+}
+.slot.spick .slot-t{color:#fff}
+.slot.spick .slot-l{color:rgba(255,255,255,.7)}
+.slot.staken{opacity:.28;cursor:not-allowed;pointer-events:none}
+.slot.staken .slot-t{text-decoration:line-through}
+
+.smsg{font-size:.82rem;color:var(--muted);font-style:italic;text-align:center;padding:14px 0;grid-column:1/-1}
+
+.leg{display:flex;gap:16px;margin-top:8px}
+.li{display:flex;align-items:center;gap:6px;font-size:.71rem;color:var(--muted)}
+.dot{width:7px;height:7px;border-radius:50%;flex-shrink:0}
+.df{background:transparent;border:1.5px solid var(--rose)}
+.dt{background:#bbb}
+.dp{background:var(--rose)}
+
+/* ═══════════════════════════════════════════
+   УСЛУГИ (секция)
+═══════════════════════════════════════════ */
+.svc-sec{padding:80px 44px;background:var(--white)}
+.sec-hd{text-align:center;margin-bottom:52px}
+.sec-tag{font-size:.72rem;letter-spacing:.16em;text-transform:uppercase;color:var(--rose);font-weight:500}
+.sec-hd h2{font-family:var(--serif);font-size:clamp(2rem,4vw,3.2rem);font-weight:300;color:var(--espresso);margin-top:10px}
+.sec-hd h2 em{font-style:italic;color:var(--rose)}
+
+.svc-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:20px;max-width:1000px;margin:0 auto}
+
+.svc-card{
+  background:var(--sand);border:1px solid var(--border);
+  border-radius:14px;padding:36px 28px;
+  cursor:pointer;transition:transform var(--t),box-shadow var(--t),border-color var(--t);
+  position:relative;overflow:hidden;
+}
+.svc-card::before{
+  content:'';position:absolute;top:0;left:0;right:0;height:3px;
+  background:linear-gradient(90deg,var(--rose),var(--rose-d));
+  transform:scaleX(0);transform-origin:left;transition:transform var(--t);
+}
+.svc-card:hover{transform:translateY(-4px);box-shadow:0 16px 40px rgba(28,10,4,.1);border-color:rgba(193,126,110,.5)}
+.svc-card:hover::before{transform:scaleX(1)}
+.svc-card .ico{font-size:2.2rem;margin-bottom:16px;display:block}
+.svc-card h3{font-family:var(--serif);font-size:1.35rem;font-weight:500;color:var(--espresso);margin-bottom:8px}
+.svc-card p{font-size:.85rem;color:var(--muted);line-height:1.6}
+.svc-card .pr{display:inline-block;margin-top:16px;font-family:var(--serif);font-size:1rem;color:var(--rose)}
+
+/* ═══════════════════════════════════════════
+   КОНТАКТЫ
+═══════════════════════════════════════════ */
+.ct-sec{padding:80px 44px;background:var(--espresso)}
+.ct-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:20px;max-width:900px;margin:0 auto}
+.ct-card{
+  background:rgba(255,255,255,.055);border:1px solid rgba(255,255,255,.09);
+  border-radius:14px;padding:30px 24px;text-align:center;
+  transition:background var(--t),transform var(--t);
+}
+.ct-card:hover{background:rgba(255,255,255,.1);transform:translateY(-3px)}
+.ct-card .ico{font-size:1.9rem;display:block;margin-bottom:14px}
+.ct-card h4{font-family:var(--serif);font-size:1.05rem;font-weight:400;color:#fff;margin-bottom:6px}
+.ct-card p{font-size:.84rem;color:rgba(255,255,255,.5);line-height:1.6}
+.ct-card a{color:var(--rose);text-decoration:none}
+.ct-sec .sec-hd .sec-tag{color:rgba(193,126,110,.85)}
+.ct-sec .sec-hd h2{color:#fff}
+
+/* ═══════════════════════════════════════════
+   ФУТЕР
+═══════════════════════════════════════════ */
+.ftr{
+  background:#190d07;color:rgba(255,255,255,.32);
+  padding:24px 44px;
+  display:flex;align-items:center;justify-content:space-between;
+  flex-wrap:wrap;gap:12px;
+}
+.ftr-logo{font-family:var(--serif);font-size:1.1rem;color:rgba(255,255,255,.4)}
+.ftr-logo em{font-style:italic;color:var(--rose)}
+.ftr p{font-size:.76rem}
+.adm-link{font-size:.7rem;color:rgba(255,255,255,.18);text-decoration:none;letter-spacing:.06em;transition:color var(--t)}
+.adm-link:hover{color:var(--rose)}
+
+/* ═══════════════════════════════════════════
+   TOAST
+═══════════════════════════════════════════ */
+#toast{
+  position:fixed;top:76px;right:20px;z-index:9999;
+  padding:13px 20px;border-radius:8px;
+  font-family:var(--sans);font-size:.87rem;max-width:320px;line-height:1.4;
+  background:var(--espresso);color:#fff;
+  transform:translateX(140%);transition:transform var(--t);pointer-events:none;
+}
+#toast.show{transform:translateX(0)}
+#toast.ok{background:#2d6a3f}
+#toast.err{background:#b32222}
+
+/* ═══════════════════════════════════════════
+   OVERLAY / МОДАЛКА
+═══════════════════════════════════════════ */
+.ov{
+  position:fixed;inset:0;z-index:500;
+  background:rgba(28,10,4,.5);backdrop-filter:blur(6px);
+  display:flex;align-items:center;justify-content:center;
+  opacity:0;visibility:hidden;transition:opacity var(--t),visibility var(--t);padding:20px;
+}
+.ov.open{opacity:1;visibility:visible}
+.modal{
+  background:var(--card);border-radius:20px;padding:52px 44px;
+  max-width:420px;width:100%;text-align:center;
+  transform:scale(.88) translateY(20px);transition:transform var(--t);
+}
+.ov.open .modal{transform:scale(1) translateY(0)}
+.m-ico{font-size:3.4rem;display:block;margin-bottom:20px}
+.modal h3{font-family:var(--serif);font-size:2rem;font-weight:400;color:var(--espresso);margin-bottom:10px}
+.modal p{font-size:.88rem;color:var(--muted);line-height:1.65;margin-bottom:30px}
+
+/* ═══════════════════════════════════════════
+   ADMIN — ЛОГИН
+═══════════════════════════════════════════ */
+.a-login-wrap{
+  min-height:100vh;display:flex;align-items:center;justify-content:center;
+  padding:40px 20px;
+  background:linear-gradient(145deg,var(--sand) 0%,var(--blush) 100%);
+}
+.a-login-card{
+  background:var(--card);border:1px solid var(--border);
+  border-radius:20px;padding:52px 44px;
+  width:100%;max-width:400px;
+  box-shadow:0 8px 48px rgba(28,10,4,.1);
+}
+.a-login-card h2{font-family:var(--serif);font-size:2.1rem;font-weight:400;color:var(--espresso);text-align:center;margin-bottom:6px}
+.a-login-card .sub{font-size:.82rem;color:var(--muted);text-align:center;margin-bottom:36px}
+.lerr{font-size:.8rem;color:#b32222;margin-bottom:12px;min-height:18px}
+
+/* ═══════════════════════════════════════════
+   ADMIN — ДАШБОРД
+═══════════════════════════════════════════ */
+.a-top{
+  position:sticky;top:0;z-index:100;
+  background:var(--card);border-bottom:1px solid var(--border);
+  height:64px;padding:0 40px;
+  display:flex;align-items:center;justify-content:space-between;
+}
+.a-top-logo{font-family:var(--serif);font-size:1.4rem;color:var(--espresso);font-weight:400}
+.a-top-logo em{font-style:italic;color:var(--rose)}
+.a-top-r{display:flex;align-items:center;gap:14px}
+.a-user{font-size:.78rem;color:var(--muted)}
+
+.a-body{padding:36px 40px;max-width:1100px;margin:0 auto}
+
+.stats-row{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:16px;margin-bottom:30px}
+.s-card{background:var(--card);border:1px solid var(--border);border-radius:var(--r);padding:26px 24px}
+.s-card .n{display:block;font-family:var(--serif);font-size:2.5rem;font-weight:600;color:var(--rose);line-height:1;margin-bottom:4px}
+.s-card .l{font-size:.72rem;text-transform:uppercase;letter-spacing:.09em;color:var(--muted)}
+
+.acard{background:var(--card);border:1px solid var(--border);border-radius:var(--r);overflow:hidden;margin-bottom:20px}
+.acard-hd{
+  padding:20px 26px;border-bottom:1px solid var(--border);
+  display:flex;align-items:center;justify-content:space-between;
+}
+.acard-hd h3{font-family:var(--serif);font-size:1.25rem;font-weight:400;color:var(--espresso)}
+
+.blk-form{padding:22px 26px;display:flex;gap:14px;flex-wrap:wrap;align-items:flex-end}
+.blk-form .fg{margin:0;flex:1;min-width:140px}
+
+/* таблица */
+.tbl-wrap{overflow-x:auto}
+table{width:100%;border-collapse:collapse;min-width:520px}
+thead{background:var(--sand)}
+th{text-align:left;padding:12px 18px;font-size:.7rem;text-transform:uppercase;letter-spacing:.1em;color:var(--muted);font-weight:500;font-family:var(--sans);white-space:nowrap}
+td{padding:14px 18px;border-top:1px solid var(--border);font-size:.87rem;vertical-align:middle}
+tr:hover td{background:rgba(245,238,230,.6)}
+
+.badge{display:inline-block;padding:3px 12px;border-radius:40px;font-size:.72rem;font-weight:500}
+.bc{background:rgba(193,126,110,.13);color:var(--rose)}
+.bb{background:rgba(74,36,24,.1);color:var(--bark)}
+
+.empty{text-align:center;padding:60px 20px;color:var(--muted)}
+.empty .ei{font-size:2.6rem;display:block;opacity:.35;margin-bottom:14px}
+.empty strong{font-size:.95rem;color:var(--bark);display:block;margin-bottom:4px}
+.empty p{font-size:.82rem}
+
+/* ═══════════════════════════════════════════
+   АНИМАЦИИ + АДАПТИВ
+═══════════════════════════════════════════ */
+@keyframes fadeUp{from{opacity:0;transform:translateY(24px)}to{opacity:1;transform:translateY(0)}}
+
+@media(max-width:860px){
+  .hdr{padding:0 20px}
+  .hero{padding:90px 20px 48px}
+  .hero-in{grid-template-columns:1fr;gap:36px}
+  .h-ring{display:none}
+  .h-text p{max-width:100%}
+  .h-facts{gap:24px}
+  .bcard{padding:32px 24px}
+  .slots{grid-template-columns:repeat(3,1fr)}
+  .svc-sec,.ct-sec{padding:64px 20px}
+  .ftr{padding:20px;justify-content:center;text-align:center}
+  .a-body{padding:24px 16px}
+  .a-top{padding:0 20px}
+  .blk-form{flex-direction:column}
+}
+@media(max-width:480px){
+  .h-btns{flex-direction:column}
+  .h-btns .btn{width:100%;justify-content:center}
+  .modal{padding:36px 24px}
+  .a-login-card{padding:36px 24px}
+}
+</style>
+
+</head>
+<body>
+
+<!-- ═══════════════════════════════════════
+     СТРАНИЦА 1 — ГЛАВНАЯ
+═══════════════════════════════════════ -->
+
+<div id="pgMain" class="page active">
+
+  <header class="hdr" id="hdr">
+    <a href="#" class="logo">Beauty<em>.</em></a>
+    <nav>
+      <button class="btn btn-o btn-sm" onclick="scrollToForm()">Записаться</button>
+    </nav>
+  </header>
+
+  <!-- ГЕРОЙ + ФОРМА -->
+
+  <section class="hero">
+    <div class="h-ring"></div>
+    <div class="hero-in">
+
+```
+  <!-- Левый блок — текст -->
+  <div class="h-text">
+    <div class="h-pill">Профессиональная косметология</div>
+    <h1>Ваша красота —<br /><em>наше искусство</em></h1>
+    <p>Индивидуальный подход, современные методики и атмосфера комфорта. Запишитесь онлайн — это займёт меньше минуты.</p>
+    <div class="h-btns">
+      <button class="btn btn-p" onclick="scrollToForm()">Записаться онлайн</button>
+      <a href="#services" class="btn btn-o">Услуги</a>
+    </div>
+    <div class="h-facts">
+      <div><span class="fv">500+</span><span class="fl">клиентов</span></div>
+      <div><span class="fv">5 лет</span><span class="fl">опыта</span></div>
+      <div><span class="fv">12+</span><span class="fl">процедур</span></div>
+    </div>
+  </div>
+
+  <!-- Правый блок — форма записи -->
+  <div class="bcard" id="bForm">
+    <h2>Запись онлайн</h2>
+    <p class="sub">Заполните — подтвердим через WhatsApp</p>
+
+    <div class="fg">
+      <label>Услуга</label>
+      <div class="sel">
+        <select id="fSvc">
+          <option value="" disabled selected>Выберите услугу…</option>
+          <option value="Чистка лица">✨ Чистка лица</option>
+          <option value="Пилинг">🌸 Пилинг</option>
+          <option value="Уход">🌿 Уход</option>
+          <option value="Другое">💫 Другое</option>
+        </select>
+      </div>
+    </div>
+
+    <div class="fg">
+      <label>Дата</label>
+      <input type="date" id="fDate" />
+    </div>
+
+    <div class="fg">
+      <label>Время</label>
+      <div class="slots" id="sGrid">
+        <div class="smsg">Выберите дату, чтобы увидеть время</div>
+      </div>
+      <div class="leg">
+        <div class="li"><span class="dot df"></span>Свободно</div>
+        <div class="li"><span class="dot dt"></span>Занято</div>
+        <div class="li"><span class="dot dp"></span>Выбрано</div>
+      </div>
+    </div>
+
+    <div class="fg">
+      <label>Ваше имя</label>
+      <input type="text" id="fName" placeholder="Анна" />
+    </div>
+
+    <button class="btn btn-p btn-w" id="bookBtn" onclick="doBook()">
+      Записаться через WhatsApp
+    </button>
+  </div>
+
+</div>
+```
+
+  </section>
+
+  <!-- УСЛУГИ -->
+
+  <section class="svc-sec" id="services">
+    <div class="sec-hd">
+      <span class="sec-tag">Что мы предлагаем</span>
+      <h2>Наши <em>услуги</em></h2>
+    </div>
+    <div class="svc-grid">
+      <div class="svc-card" onclick="pickSvc('Чистка лица')">
+        <span class="ico">✨</span>
+        <h3>Чистка лица</h3>
+        <p>Глубокое очищение пор, удаление комедонов и выравнивание текстуры кожи.</p>
+        <span class="pr">от 2 500 ₽</span>
+      </div>
+      <div class="svc-card" onclick="pickSvc('Пилинг')">
+        <span class="ico">🌸</span>
+        <h3>Пилинг</h3>
+        <p>Химический или механический пилинг для обновления и сияния кожи.</p>
+        <span class="pr">от 3 000 ₽</span>
+      </div>
+      <div class="svc-card" onclick="pickSvc('Уход')">
+        <span class="ico">🌿</span>
+        <h3>Уход</h3>
+        <p>Маски, питательные сыворотки, массаж лица и лимфодренажные процедуры.</p>
+        <span class="pr">от 2 000 ₽</span>
+      </div>
+      <div class="svc-card" onclick="pickSvc('Другое')">
+        <span class="ico">💫</span>
+        <h3>Другое</h3>
+        <p>Индивидуальный курс процедур под ваш тип кожи и запрос.</p>
+        <span class="pr">по запросу</span>
+      </div>
+    </div>
+  </section>
+
+  <!-- КОНТАКТЫ -->
+
+  <section class="ct-sec">
+    <div class="sec-hd">
+      <span class="sec-tag">Мы рядом</span>
+      <h2>Контакты</h2>
+    </div>
+    <div class="ct-grid">
+      <div class="ct-card">
+        <span class="ico">📍</span>
+        <h4>Адрес</h4>
+        <!-- 📝 ЗАМЕНИТЕ НА СВОЙ АДРЕС -->
+        <p>ул. Красоты, д. 1<br/>г. Москва</p>
+      </div>
+      <div class="ct-card">
+        <span class="ico">📞</span>
+        <h4>Телефон</h4>
+        <!-- 📝 ЗАМЕНИТЕ НА СВОЙ НОМЕР -->
+        <p><a href="tel:+79000000000">+7 (900) 000-00-00</a></p>
+      </div>
+      <div class="ct-card">
+        <span class="ico">🕐</span>
+        <h4>Режим работы</h4>
+        <p>Пн–Сб: 10:00–20:00<br/>Вс: по записи</p>
+      </div>
+      <div class="ct-card">
+        <span class="ico">💬</span>
+        <h4>WhatsApp</h4>
+        <!-- 📝 ЗАМЕНИТЕ НА СВОЙ НОМЕР -->
+        <p><a href="https://wa.me/79XXXXXXXXX" target="_blank">Написать нам</a></p>
+      </div>
+    </div>
+  </section>
+
+  <!-- ФУТЕР -->
+
+  <footer class="ftr">
+    <span class="ftr-logo">Beauty<em>.</em></span>
+    <p>© 2024 Beauty Studio. Все права защищены.</p>
+    <a href="#" class="adm-link" onclick="showPage('pgAdminLogin');return false">● Для администратора</a>
+  </footer>
+
+</div><!-- /pgMain -->
+
+<!-- ═══════════════════════════════════════
+     СТРАНИЦА 2 — ВХОД АДМИНИСТРАТОРА
+═══════════════════════════════════════ -->
+
+<div id="pgAdminLogin" class="page">
+  <div class="a-login-wrap">
+    <div class="a-login-card">
+      <h2>Beauty <em style="font-style:italic;color:var(--rose)">Admin</em></h2>
+      <p class="sub">Войдите в панель управления</p>
+
+```
+  <div class="fg">
+    <label>Email</label>
+    <input type="email" id="aEmail" placeholder="admin@beauty.ru" autocomplete="email" />
+  </div>
+  <div class="fg">
+    <label>Пароль</label>
+    <input type="password" id="aPass" placeholder="••••••••" autocomplete="current-password" />
+  </div>
+
+  <div class="lerr" id="lerr"></div>
+
+  <button class="btn btn-p btn-w" onclick="doLogin()">Войти</button>
+
+  <p style="text-align:center;margin-top:18px;font-size:.78rem">
+    <a href="#" onclick="showPage('pgMain');return false" style="color:var(--muted);text-decoration:none">← Вернуться на сайт</a>
+  </p>
+</div>
+```
+
+  </div>
+</div>
+
+<!-- ═══════════════════════════════════════
+     СТРАНИЦА 3 — ДАШБОРД АДМИНИСТРАТОРА
+═══════════════════════════════════════ -->
+
+<div id="pgDash" class="page">
+
+  <div class="a-top">
+    <span class="a-top-logo">Beauty <em>Admin</em></span>
+    <div class="a-top-r">
+      <span class="a-user" id="aUserEmail"></span>
+      <button class="btn btn-g btn-sm" onclick="doLogout()">Выйти →</button>
+    </div>
+  </div>
+
+  <div class="a-body">
+
+```
+<!-- Статистика -->
+<div class="stats-row">
+  <div class="s-card"><span class="n" id="sAll">—</span><span class="l">Всего записей</span></div>
+  <div class="s-card"><span class="n" id="sToday">—</span><span class="l">Сегодня</span></div>
+  <div class="s-card"><span class="n" id="sFut">—</span><span class="l">Предстоящих</span></div>
+</div>
+
+<!-- Заблокировать слот -->
+<div class="acard">
+  <div class="acard-hd">
+    <h3>Заблокировать слот вручную</h3>
+  </div>
+  <div class="blk-form">
+    <div class="fg">
+      <label>Дата</label>
+      <input type="date" id="bDate" />
+    </div>
+    <div class="fg">
+      <label>Время</label>
+      <div class="sel">
+        <select id="bTime">
+          <option value="08:00">08:00</option>
+          <option value="09:00">09:00</option>
+          <option value="10:00">10:00</option>
+          <option value="11:00">11:00</option>
+          <option value="12:00">12:00</option>
+          <option value="13:00">13:00</option>
+          <option value="14:00">14:00</option>
+          <option value="15:00">15:00</option>
+          <option value="16:00">16:00</option>
+          <option value="17:00">17:00</option>
+          <option value="18:00">18:00</option>
+          <option value="19:00">19:00</option>
+          <option value="20:00">20:00</option>
+          <option value="21:00">21:00</option>
+          <option value="22:00">22:00</option>
+        </select>
+      </div>
+    </div>
+    <button class="btn btn-p btn-sm" onclick="doBlock()">Заблокировать</button>
+  </div>
+</div>
+
+<!-- Таблица записей -->
+<div class="acard">
+  <div class="acard-hd">
+    <h3>Все записи</h3>
+    <button class="btn btn-g btn-sm" onclick="loadRecs()">↻ Обновить</button>
+  </div>
+  <div id="recWrap">
+    <div class="empty"><span class="ei">📋</span><strong>Загружаем…</strong></div>
+  </div>
+</div>
+```
+
+  </div>
+</div>
+
+<!-- Модалка успеха -->
+
+<div class="ov" id="okOv" onclick="if(event.target===this)closeOv()">
+  <div class="modal">
+    <span class="m-ico">🌸</span>
+    <h3>Запись оформлена!</h3>
+    <p>Данные сохранены. Сейчас откроется WhatsApp — отправьте сообщение для подтверждения.</p>
+    <button class="btn btn-p btn-w" onclick="closeOv()">Отлично, спасибо!</button>
+  </div>
+</div>
+
+<!-- Toast -->
+
+<div id="toast"></div>
+
+<!-- ═══════════════════════════════════════
+     ВЕСЬ JAVASCRIPT
+═══════════════════════════════════════ -->
+
+<script>
+/* ────────────────────────────────────────
+   ★  НАСТРОЙКИ — ИЗМЕНИТЕ ЭТО  ★
+──────────────────────────────────────── */
+// ☎️ Ваш номер WhatsApp (только цифры, с кодом страны, без + и пробелов)
+// Пример: '79161234567'
+const WA = '79634092908';
+
+// 🕐 Доступные временные слоты
+const SLOTS = [
+  '08:00','09:00','10:00','11:00','12:00','13:00',
+  '14:00','15:00','16:00','17:00','18:00','19:00',
+  '20:00','21:00','22:00'
+];
+
+/* ────────────────────────────────────────
+   FIREBASE INIT
+──────────────────────────────────────── */
+firebase.initializeApp({
+  apiKey:            'AIzaSyBseh62xOnmRWFYtYTHUf6ZGtFsFWsXBKg',
+  authDomain:        'kosmnew-a5ce5.firebaseapp.com',
+  projectId:         'kosmnew-a5ce5',
+  storageBucket:     'kosmnew-a5ce5.firebasestorage.app',
+  messagingSenderId: '499180392779',
+  appId:             '1:499180392779:web:7812cef275ab3c8c4fd8ce',
+  measurementId:     'G-NJJBS5EG81',
+});
+const db   = firebase.firestore();
+const auth = firebase.auth();
+
+/* ────────────────────────────────────────
+   НАВИГАЦИЯ
+──────────────────────────────────────── */
+function showPage(id) {
+  document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+  document.getElementById(id).classList.add('active');
+  window.scrollTo(0, 0);
+}
+
+/* ────────────────────────────────────────
+   TOAST
+──────────────────────────────────────── */
+let _tt;
+function toast(msg, type = '') {
+  const el = document.getElementById('toast');
+  clearTimeout(_tt);
+  el.textContent = msg;
+  el.className   = 'show ' + type;
+  _tt = setTimeout(() => (el.className = ''), 3800);
+}
+
+/* ────────────────────────────────────────
+   ХЕДЕР — тень при скролле
+──────────────────────────────────────── */
+window.addEventListener('scroll', () => {
+  document.getElementById('hdr')?.classList.toggle('shadow', scrollY > 40);
+});
+
+/* ────────────────────────────────────────
+   ИНИТ ФОРМЫ
+──────────────────────────────────────── */
+(function () {
+  const d = document.getElementById('fDate');
+  d.min = new Date().toISOString().split('T')[0];
+  d.addEventListener('change', () => { _time = null; loadSlots(d.value); });
+})();
+
+function scrollToForm() {
+  document.getElementById('bForm').scrollIntoView({ behavior: 'smooth' });
+}
+function pickSvc(s) {
+  document.getElementById('fSvc').value = s;
+  scrollToForm();
+}
+
+/* ────────────────────────────────────────
+   СЛОТЫ
+──────────────────────────────────────── */
+let _time = null;
+
+async function loadSlots(date) {
+  const g = document.getElementById('sGrid');
+  g.innerHTML = '<div class="smsg">⏳ Загружаем расписание…</div>';
+
+  let booked = [];
+  try {
+    const snap = await db.collection('appointments').where('date', '==', date).get();
+    booked = snap.docs.map(d => d.data().time);
+  } catch (e) {
+    g.innerHTML = '<div class="smsg">⚠️ Ошибка загрузки. Обновите страницу.</div>';
+    return;
+  }
+
+  g.innerHTML = '';
+  SLOTS.forEach(t => {
+    const taken = booked.includes(t);
+    const el = document.createElement('div');
+    el.className = 'slot' + (taken ? ' staken' : '');
+    el.innerHTML = '<span class="slot-t">' + t + '</span><span class="slot-l">' + (taken ? 'занято' : 'свободно') + '</span>';
+    if (!taken) el.onclick = () => pickSlot(el, t);
+    g.appendChild(el);
+  });
+}
+
+function pickSlot(el, t) {
+  document.querySelectorAll('.slot').forEach(s => s.classList.remove('spick'));
+  el.classList.add('spick');
+  _time = t;
+}
+
+/* ────────────────────────────────────────
+   БРОНИРОВАНИЕ
+──────────────────────────────────────── */
+async function doBook() {
+  const svc  = document.getElementById('fSvc').value;
+  const date = document.getElementById('fDate').value;
+  const name = document.getElementById('fName').value.trim();
+
+  if (!svc)   return toast('Выберите услугу', 'err');
+  if (!date)  return toast('Выберите дату', 'err');
+  if (!_time) return toast('Выберите время', 'err');
+  if (!name)  return toast('Введите ваше имя', 'err');
+
+  const btn = document.getElementById('bookBtn');
+  btn.disabled    = true;
+  btn.textContent = '⏳ Сохраняем…';
+
+  try {
+    // Повторная проверка занятости перед сохранением
+    const dup = await db.collection('appointments')
+      .where('date', '==', date)
+      .where('time', '==', _time)
+      .get();
+
+    if (!dup.empty) {
+      toast('Это время уже занято! Выберите другое.', 'err');
+      loadSlots(date);
+      return;
+    }
+
+    // Сохранение в Firestore
+    await db.collection('appointments').add({
+      service:   svc,
+      date,
+      time:      _time,
+      name,
+      createdAt: firebase.firestore.FieldValue.serverTimestamp(),
+    });
+
+    // Показать модалку
+    document.getElementById('okOv').classList.add('open');
+
+    // Открыть WhatsApp
+    const [y, m, d2] = date.split('-');
+    const text = encodeURIComponent(
+      `Здравствуйте, хочу записаться! 🌸\n\nУслуга: ${svc}\nДата:   ${d2}.${m}.${y}\nВремя:  ${_time}\nИмя:    ${name}`
+    );
+    setTimeout(() => window.open(`https://wa.me/${WA}?text=${text}`, '_blank'), 700);
+
+    // Сброс формы
+    document.getElementById('fSvc').value  = '';
+    document.getElementById('fDate').value = '';
+    document.getElementById('fName').value = '';
+    _time = null;
+    document.getElementById('sGrid').innerHTML =
+      '<div class="smsg">Выберите дату, чтобы увидеть время</div>';
+
+  } catch (e) {
+    toast('Ошибка. Проверьте соединение.', 'err');
+    console.error(e);
+  } finally {
+    btn.disabled    = false;
+    btn.textContent = 'Записаться через WhatsApp';
+  }
+}
+
+/* ────────────────────────────────────────
+   МОДАЛКА
+──────────────────────────────────────── */
+function closeOv() {
+  document.getElementById('okOv').classList.remove('open');
+}
+
+/* ────────────────────────────────────────
+   AUTH НАБЛЮДАТЕЛЬ
+──────────────────────────────────────── */
+auth.onAuthStateChanged(user => {
+  if (user && document.getElementById('pgDash').classList.contains('active')) {
+    document.getElementById('aUserEmail').textContent = user.email;
+    document.getElementById('bDate').min = new Date().toISOString().split('T')[0];
+  }
+});
+
+/* ────────────────────────────────────────
+   ВХОД / ВЫХОД ADMIN
+──────────────────────────────────────── */
+async function doLogin() {
+  const email = document.getElementById('aEmail').value.trim();
+  const pass  = document.getElementById('aPass').value;
+  const err   = document.getElementById('lerr');
+  err.textContent = '';
+
+  if (!email || !pass) { err.textContent = 'Введите email и пароль.'; return; }
+
+  try {
+    await auth.signInWithEmailAndPassword(email, pass);
+    showPage('pgDash');
+    document.getElementById('aUserEmail').textContent = email;
+    document.getElementById('bDate').min = new Date().toISOString().split('T')[0];
+    loadRecs();
+  } catch (e) {
+    const m = {
+      'auth/user-not-found':    'Пользователь не найден.',
+      'auth/wrong-password':    'Неверный пароль.',
+      'auth/invalid-email':     'Некорректный email.',
+      'auth/invalid-credential':'Неверный email или пароль.',
+      'auth/too-many-requests': 'Слишком много попыток. Подождите.',
+    };
+    err.textContent = m[e.code] || 'Ошибка входа.';
+  }
+}
+
+async function doLogout() {
+  await auth.signOut();
+  showPage('pgMain');
+}
+
+// Enter для входа
+document.addEventListener('keydown', e => {
+  if (e.key === 'Enter' && document.getElementById('pgAdminLogin').classList.contains('active'))
+    doLogin();
+});
+
+/* ────────────────────────────────────────
+   ЗАГРУЗКА ЗАПИСЕЙ
+──────────────────────────────────────── */
+async function loadRecs() {
+  const w = document.getElementById('recWrap');
+  w.innerHTML = '<div class="empty"><span class="ei">⏳</span><strong>Загружаем…</strong></div>';
+
+  let docs = [];
+  try {
+    const snap = await db.collection('appointments').orderBy('createdAt', 'desc').get();
+    docs = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+  } catch (e) {
+    w.innerHTML = `
+      <div class="empty">
+        <span class="ei">⚠️</span>
+        <strong>Ошибка загрузки</strong>
+        <p>Проверьте правила Firestore и соединение</p>
+      </div>`;
+    console.error(e);
+    return;
+  }
+
+  // Статистика
+  const today = new Date().toISOString().split('T')[0];
+  document.getElementById('sAll').textContent   = docs.length;
+  document.getElementById('sToday').textContent = docs.filter(d => d.date === today).length;
+  document.getElementById('sFut').textContent   = docs.filter(d => d.date >= today).length;
+
+  if (!docs.length) {
+    w.innerHTML = `
+      <div class="empty">
+        <span class="ei">📋</span>
+        <strong>Записей пока нет</strong>
+        <p>Когда клиенты запишутся — они появятся здесь</p>
+      </div>`;
+    return;
+  }
+
+  w.innerHTML = `
+    <div class="tbl-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>#</th><th>Имя</th><th>Услуга</th>
+            <th>Дата</th><th>Время</th><th>Тип</th><th>Действие</th>
+          </tr>
+        </thead>
+        <tbody id="tbody"></tbody>
+      </table>
+    </div>`;
+
+  const tb = document.getElementById('tbody');
+  docs.forEach((doc, i) => {
+    const [y, m, d] = (doc.date || '').split('-');
+    const dateFmt = doc.date ? `${d}.${m}.${y}` : '—';
+    const past    = doc.date && doc.date < today;
+    const isBlk   = doc.isManualBlock;
+
+    const tr = document.createElement('tr');
+    if (past) tr.style.opacity = '.45';
+    tr.innerHTML = `
+      <td style="color:var(--muted);font-size:.78rem">${i + 1}</td>
+      <td><strong>${esc(doc.name || '—')}</strong></td>
+      <td>${esc(doc.service || '—')}</td>
+      <td>${dateFmt}</td>
+      <td><strong>${esc(doc.time || '—')}</strong></td>
+      <td><span class="badge ${isBlk ? 'bb' : 'bc'}">${isBlk ? '🔒 Блок.' : '👤 Клиент'}</span></td>
+      <td><button class="btn btn-d" onclick="delRec('${doc.id}')">Удалить</button></td>`;
+    tb.appendChild(tr);
+  });
+}
+
+/* ────────────────────────────────────────
+   УДАЛЕНИЕ
+──────────────────────────────────────── */
+async function delRec(id) {
+  if (!confirm('Удалить эту запись? Действие нельзя отменить.')) return;
+  try {
+    await db.collection('appointments').doc(id).delete();
+    toast('Запись удалена', 'ok');
+    loadRecs();
+  } catch (e) {
+    toast('Ошибка удаления', 'err');
+    console.error(e);
+  }
+}
+
+/* ────────────────────────────────────────
+   БЛОКИРОВКА СЛОТА ВРУЧНУЮ
+──────────────────────────────────────── */
+async function doBlock() {
+  const date = document.getElementById('bDate').value;
+  const time = document.getElementById('bTime').value;
+  if (!date) return toast('Выберите дату', 'err');
+
+  const snap = await db.collection('appointments')
+    .where('date', '==', date)
+    .where('time', '==', time)
+    .get();
+
+  if (!snap.empty) {
+    toast(`Слот ${time} уже занят на эту дату`, 'err');
+    return;
+  }
+
+  try {
+    await db.collection('appointments').add({
+      date,
+      time,
+      service:       '—',
+      name:          '— ЗАБЛОКИРОВАНО —',
+      isManualBlock: true,
+      createdAt:     firebase.firestore.FieldValue.serverTimestamp(),
+    });
+    const [y, m, d] = date.split('-');
+    toast(`Слот ${time} на ${d}.${m}.${y} заблокирован`, 'ok');
+    loadRecs();
+  } catch (e) {
+    toast('Ошибка блокировки', 'err');
+    console.error(e);
+  }
+}
+
+/* ────────────────────────────────────────
+   УТИЛИТА
+──────────────────────────────────────── */
+function esc(s) {
+  return String(s)
+    .replace(/&/g,'&amp;').replace(/</g,'&lt;')
+    .replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+</script>
+
+</body>
+</html>
